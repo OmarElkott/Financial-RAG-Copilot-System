@@ -9,8 +9,8 @@ INPUT_PATH = DATA_DIR / "documents.jsonl"
 
 # Simple, solid defaults for RAG
 text_splitter = RecursiveCharacterTextSplitter(
-    chunk_size=500,      # characters
-    chunk_overlap=50,    # characters
+    chunk_size=1000,      # characters
+    chunk_overlap=150,    # characters
     separators=["\n\n", "\n", ". ", " ", ""],
 )
 

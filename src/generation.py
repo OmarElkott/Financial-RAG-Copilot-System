@@ -38,7 +38,7 @@ def _abstain(message, n_chunks, reason, top_score=None):
 
 
 @observe(name="retrieve_chunks")
-def retrieve_chunks(query, top_k=5):
+def retrieve_chunks(query, top_k=10):
     chunks = retrieve(query, top_k=top_k)
     if not chunks:
         return _abstain(ABSTAIN_NO_RESULTS, 0, "no_results")
@@ -126,7 +126,7 @@ def extract_citations(answer_text, chunks):
 
 
 @observe(name="answer_with_citations")
-def answer_with_citations(question: str, top_k: int = 5, request_id: str | None = None) -> dict:
+def answer_with_citations(question: str, top_k: int = 10, request_id: str | None = None) -> dict:
     langfuse = get_client()
     t0 = time.perf_counter()
     timings = {}
