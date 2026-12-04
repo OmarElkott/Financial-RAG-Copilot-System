@@ -8,10 +8,10 @@ Finance RAG copilot over SEC filings and earnings-call transcripts (Apple/Micros
 
 ## Running
 
-Use the project venv (`.venv/`). There is no requirements file, test suite, or linter config. Key deps: fastapi, uvicorn, qdrant-client, sentence-transformers, langchain-text-splitters, beautifulsoup4, langfuse, openai, python-dotenv.
+Use the project venv (`.venv/`). Dependencies are pinned in `requirements.txt` (test-only ones in `requirements-dev.txt`). There is no linter config.
 
 Prerequisites:
-- Qdrant must be running on `localhost:6333` (Docker container named `qdrant`: `docker start qdrant`).
+- Qdrant must be running on `localhost:6333` (Docker container named `qdrant`: `docker start qdrant`). Override it with `QDRANT_HOST` / `QDRANT_PORT`.
 - `.env` at the repo root must define `GROQ_API_KEY`. `generation.py` raises on import without it, so the API won't start. Langfuse credentials (`LANGFUSE_*`) are also read from the environment for tracing.
 
 ```bash
@@ -29,14 +29,26 @@ PYTHONPATH=src uvicorn api:app --reload
 curl -X POST localhost:8000/ask -H 'Content-Type: application/json' -d '{"query":"...", "top_k":10}'
 ```
 
+Tests: `.venv/bin/python -m pytest` (also run by GitHub Actions in `.github/workflows/tests.yml`). `tests/conftest.py` stubs the `retrieval` module and sets a dummy `GROQ_API_KEY`, so tests need no Qdrant, models or network; the LLM call is monkeypatched per test.
+
+Evaluation (see `eval/README.md`). A full run costs about 40 LLM calls (~160k Groq tokens; the free tier allows 200k/day, so about one run per day); scoring is offline. `retrieval_eval.py` measures retrieval only and is free:
+
+```bash
+.venv/bin/python eval/run_eval.py --name my_change   # -> eval/results/my_change.jsonl
+.venv/bin/python eval/score.py --name my_change      # -> my_change_report.md; compare with baseline_report.md
+.venv/bin/python eval/retrieval_eval.py              # hit@k / recall@k / MRR, no LLM calls
+```
+
+Docker: `docker compose up --build` starts Qdrant (named volume `qdrant_storage`) and the API on port 8000. Secrets come from `.env` via `env_file`. Docker's env-file parser rejects spaces around `=`, so write `KEY=value`. On first start the API container runs `pipeline.py --index-only`, which indexes Qdrant from `data/embeddings` only when the collection is empty. The models are downloaded at build time. The image uses CPU-only torch.
+
 ## Architecture
 
 The offline pipeline has one stage per file. Each stage reads the previous stage's JSONL and writes its own:
 
-1. `ingest.py`: raw HTML → `data/processed/documents.jsonl`. Ticker, company, document type (`10-K` or `ETC`) and fiscal period are inferred from the **filename** (e.g. `Apple_ETC_Q4_2025.html`), so new source files must follow that naming pattern or `extract_metadata` needs extending.
+1. `ingest.py`: raw HTML → `data/processed/documents.jsonl`. Ticker, company, document type (`10-K` or `ETC`) and fiscal period are inferred from the **filename** (e.g. `Apple_ETC_Q4_2025.html`), so new source files must follow that naming pattern or `extract_metadata` needs extending. Text comes from `h1-h3`, `p`, `table` and "leaf" `div`s (no nested block tags, not inside a table): SEC inline-XBRL filings such as Apple's 10-K put narrative in `div`s, not `p`. The hidden `ix:header` XBRL block is dropped.
 2. `chunking.py` → `data/chunks/chunks.jsonl`. Uses `RecursiveCharacterTextSplitter` (1000 chars, 150 overlap). Chunk IDs are `{document_id}_chunk_{NNNN}`.
 3. `embed.py` → `data/embeddings/chunks_with_embeddings.jsonl`. Embeds with `BAAI/bge-small-en-v1.5`. A context header (`company | doc type | period`) is prepended to the embedded text only, so the stored `text` stays clean for prompts.
-4. `index_qdrant.py`: runs entirely at import time. It **drops and recreates** the `finance_chunks` collection (cosine distance). Point IDs are `uuid5(chunk_id)`.
+4. `index_qdrant.py`: `main()` **drops and recreates** the `finance_chunks` collection (cosine distance) and upserts in batches. Point IDs are `uuid5(chunk_id)`.
 
 The online path is `api.py` → `generation.answer_with_citations` → `retrieval.retrieve`:
 - **Retrieval** prefixes the query with the BGE query instruction, fetches 30 candidates from Qdrant, reranks them with the `BAAI/bge-reranker-base` cross-encoder, and returns `top_k`. Each chunk keeps both `score` (vector) and `rerank_score`.
@@ -65,9 +77,8 @@ The system answers finance questions over Apple and Microsoft 10-Ks and Q4 2025 
 - Documentation and demo: a README with an architecture diagram, setup steps, example requests and responses, evaluation results, and limitations. Plus a short demo showing a cited answer, an abstention, and the `/docs` page.
 
 ## Status
-Done: ingestion, chunking, embedding, indexing, retrieval with reranking, generation with citations, FastAPI, observability.
-Remaining, in this order: (1) evaluation, (2) Docker, (3) documentation + demo.
-Currently working on: evaluation.
+Done: ingestion, chunking, embedding, indexing, retrieval with reranking, generation with citations, FastAPI, observability, evaluation (baseline in `eval/results/baseline_report.md`), Docker.
+Remaining: documentation + demo.
 
 ## How to work with me
 - I'm a beginner at evaluation and Docker. Explain new concepts simply, and teach before you build.
@@ -78,7 +89,5 @@ Currently working on: evaluation.
 - If something is ambiguous, ask me. Don't assume.
 
 ## Known issues to investigate through evaluation
-- Abstention compares `MIN_SCORE` to the vector score of the top chunk after reranking. That chunk may not have the highest vector score. Measure whether this causes wrong abstentions or wrong answers.
+- Abstention compares `MIN_SCORE` to the vector score of the top chunk after reranking. Measured: at 0.35 this never changes a decision, because the gate never fires at all (off-topic queries score 0.41-0.58, in-domain 0.64+). On-topic unanswerable questions score like answerable ones, so the LLM refusal is the real answerability gate.
 - Metadata extraction depends on the filename pattern and only covers Apple and Microsoft.
-- Qdrant host and port are hard-coded to `localhost:6333`. Docker needs these to be environment variables.
-- There is no `requirements.txt` or test suite yet.
