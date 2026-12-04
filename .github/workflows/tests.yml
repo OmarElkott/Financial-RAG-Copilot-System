@@ -1,0 +1,27 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      # The tests stub out retrieval (no Qdrant, no models), so CI skips torch and
+      # sentence-transformers and installs only what the tested modules import,
+      # at the versions pinned in requirements.txt.
+      - name: Install dependencies
+        run: |
+          grep -E '^(fastapi|pydantic|beautifulsoup4|langfuse|openai|python-dotenv)==' requirements.txt > ci-requirements.txt
+          pip install -r ci-requirements.txt -r requirements-dev.txt
+
+      - name: Run tests
+        run: pytest -v
