@@ -143,10 +143,34 @@ curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
 
 ```json
 {
-  "answer": "Apple's total net sales in fiscal year 2025 were $416,161 million [1].",
+  "answer": "Apple's total net sales in fiscal year 2025 were $416,161 million [3][5][8]. The context also states this figure as $416,161 in millions in the net sales by country table [2].",
   "citations": [
     {
-      "chunk_id": "aapl_10-k_2025_Apple_10-K_2025_chunk_0026",
+      "chunk_id": "aapl_10-k_2025_Apple_10-K_2025_chunk_0220",
+      "document_id": "aapl_10-k_2025_Apple_10-K_2025",
+      "source_uri": "Apple_10-K_2025.html",
+      "ticker": "AAPL",
+      "document_type": "10-K",
+      "fiscal_period": "2025"
+    },
+    {
+      "chunk_id": "aapl_10-k_2025_Apple_10-K_2025_chunk_0177",
+      "document_id": "aapl_10-k_2025_Apple_10-K_2025",
+      "source_uri": "Apple_10-K_2025.html",
+      "ticker": "AAPL",
+      "document_type": "10-K",
+      "fiscal_period": "2025"
+    },
+    {
+      "chunk_id": "aapl_10-k_2025_Apple_10-K_2025_chunk_0129",
+      "document_id": "aapl_10-k_2025_Apple_10-K_2025",
+      "source_uri": "Apple_10-K_2025.html",
+      "ticker": "AAPL",
+      "document_type": "10-K",
+      "fiscal_period": "2025"
+    },
+    {
+      "chunk_id": "aapl_10-k_2025_Apple_10-K_2025_chunk_0153",
       "document_id": "aapl_10-k_2025_Apple_10-K_2025",
       "source_uri": "Apple_10-K_2025.html",
       "ticker": "AAPL",
@@ -156,14 +180,15 @@ curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
   ],
   "abstained": false,
   "retrieved_chunks": 10,
-  "request_id": "6f1c…",
-  "trace_id": "bb53…",
-  "latency_ms": 3200.0
+  "request_id": "083c5c58-…",
+  "trace_id": "7226ddf5…",
+  "latency_ms": 1925.7
 }
 ```
 
-This output is illustrative: the figure and chunk are real, but the wording, cited chunks and
-latency vary between runs, because the model uses adaptive thinking and isn't exactly deterministic.
+This is real output from the current system (IDs shortened). The figure is confirmed by four
+separate chunks of the 10-K. The wording and the set of cited chunks vary between runs, because
+the model uses adaptive thinking and isn't exactly deterministic.
 
 ### Example: an abstention
 
@@ -180,11 +205,14 @@ curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
   "citations": [],
   "abstained": true,
   "retrieved_chunks": 10,
-  "request_id": "a91e…",
-  "trace_id": "4c07…",
-  "latency_ms": 2900.0
+  "request_id": "a63c9b81-…",
+  "trace_id": "36064403…",
+  "latency_ms": 870.3
 }
 ```
+
+Here the model replied with the refusal sentence, so the API returned the standard abstention
+with no citations (`abstain_reason: model_refused` in the logs and trace).
 
 On an error, the API returns a generic message with an `X-Request-ID` header. The stack trace stays in the logs, under that ID.
 
@@ -241,26 +269,51 @@ Retrieval before and after the fix, on the same 40 questions:
 
 Retrieval and generation were left untouched, so the gain comes entirely from data quality.
 
-### Baseline answer quality
+### Answer quality: baseline vs. final system
 
-From the baseline run, before the ingestion fix. It used the earlier LLM, `gpt-oss-20b` via Groq.
+Three full runs on the same 40 questions:
 
-| Metric | Baseline |
-|---|---|
-| Answer correctness (all questions) | 71.1% |
-| Abstention accuracy | 85.7% |
-| False answer rate (unanswerable but answered) | **0.0%** |
-| False abstain rate (answerable but abstained) | 17.2% |
-| Citation support (answered questions) | 77.8% |
-| Retrieval latency, p50 | 0.69 s |
+- **Baseline:** before the ingestion fix, with the earlier LLM (`gpt-oss-20b` via Groq).
+- **Haiku 5.5, original prompt:** after the ingestion fix, with Claude Haiku 5.5.
+- **Haiku 5.5, strict refusal (current system):** the same, with a stricter refusal instruction.
 
-The key trust metric is the **0% false answer rate**: the system never answered a question it
-couldn't support. Most of its errors were abstentions on questions whose evidence had never been
-indexed, which the ingestion fix addresses.
+| Metric | Baseline | Haiku 5.5, original prompt | **Haiku 5.5, strict refusal** |
+|---|---|---|---|
+| Answer correctness (all questions) | 71.1% | 87.5% | **87.5%** |
+| Abstention accuracy | 85.7% | 91.9% | **89.2%** |
+| False answer rate (unanswerable but answered) | 0.0% | 25.0% | **0.0%** |
+| False abstain rate (answerable but abstained) | 17.2% | 3.4% | **13.8%** |
+| Citation support (answered questions) | 77.8% | 87.1% | **89.3%** |
+| Key-fact coverage when answered | 81.5% | 95.2% | **96.4%** |
+| Total latency, p50 | 23.0 s | 2.6 s | **1.6 s** |
+| Generation latency, p50 | 22.3 s | 1.1 s | **0.8 s** |
 
-> **Pending:** a full answer-quality rerun with Claude Haiku 5.5 on the fixed index.
-> The baseline's ~21 s generation latency was mostly rate-limit retries on Groq's free tier, not
-> model time. A later interrupted rerun without those waits had a median generation time of 0.8 s.
+Reports: [`baseline_report.md`](eval/results/baseline_report.md),
+[`haiku_fixed_index_report.md`](eval/results/haiku_fixed_index_report.md),
+[`haiku_refusal_fix_report.md`](eval/results/haiku_refusal_fix_report.md).
+
+**What changed between the runs:**
+
+- **Correctness rose from 71% to 88%.** Most baseline errors were abstentions on questions whose
+  evidence had never been indexed. The ingestion fix made that evidence retrievable.
+- **Latency fell from ~23 s to 1.6 s.** The baseline's generation time was mostly rate-limit
+  retries on Groq's free tier, not model time.
+- **The first Haiku run broke the key trust metric.** It answered 2 of the 8 unanswerable
+  questions (a 25% false answer rate): iPhone sales for fiscal 2019, and iPhone *units* sold.
+  Both answers began with "I cannot find…" and then cited nearby figures (2023–2025 sales,
+  dollar sales instead of units). They didn't start with the exact refusal sentence, so the
+  refusal gate treated them as normal cited answers.
+- **A stricter prompt fixed it.** The model must now reply with *exactly* the refusal sentence
+  and nothing else when the figure or evidence is missing. The false answer rate went back to
+  **0%**.
+
+**The trade-off.** The stricter prompt also made the model refuse more often on hard answerable
+questions: the false abstain rate rose from 3.4% to 13.8%, mostly on `cross_company` and
+`partial` questions, where the evidence is split across chunks. I kept the strict version on
+purpose. For a finance assistant, a wrong answer with a citation is worse than "I don't know",
+because the citation makes it look trustworthy. With 8 unanswerable and 29 answerable questions,
+one question moves these rates by 3 to 12 points, so the direction matters more than the exact
+values.
 
 ---
 
@@ -370,7 +423,8 @@ runs on every push via GitHub Actions.
   Microsoft" in practice, but nothing enforces it. A query about Apple can retrieve Microsoft chunks.
 - **Partial-refusal blind spot.** The refusal gate only matches answers that *start* with the
   refusal sentence. An answer that gives one figure and then says it can't find another is
-  treated as a normal answer.
+  treated as a normal answer. The eval caught this happening, and the strict refusal prompt
+  stopped it on the question set, but the gate itself still only checks the first sentence.
 - **Runs aren't repeatable.** Claude Haiku 5.5 uses adaptive thinking and doesn't accept a
   custom temperature, so the same question can get slightly different wording.
 - **Single-turn, synchronous.** There's no conversation memory, streaming or caching. The

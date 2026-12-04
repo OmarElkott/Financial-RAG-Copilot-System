@@ -77,8 +77,8 @@ The system answers finance questions over Apple and Microsoft 10-Ks and Q4 2025 
 - Documentation and demo: a README with an architecture diagram, setup steps, example requests and responses, evaluation results, and limitations. Plus a short demo showing a cited answer, an abstention, and the `/docs` page.
 
 ## Status
-Done: ingestion, chunking, embedding, indexing, retrieval with reranking, generation with citations, FastAPI, observability, evaluation (baseline in `eval/results/baseline_report.md`), Docker, README.
-Remaining: full eval rerun with Claude Haiku 5.5 on the fixed index (then fill the "Pending" note in the README's Evaluation section and replace the illustrative cited-answer example with real output), and the demo.
+Done: ingestion, chunking, embedding, indexing, retrieval with reranking, generation with citations, FastAPI, observability, evaluation (baseline in `eval/results/baseline_report.md`; final run with Claude Haiku 5.5 and the strict refusal prompt in `eval/results/haiku_refusal_fix_report.md`), Docker, README.
+Remaining: the demo.
 
 ## How to work with me
 - I'm a beginner at evaluation and Docker. Explain new concepts simply, and teach before you build.
