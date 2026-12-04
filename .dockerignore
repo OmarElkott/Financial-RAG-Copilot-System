@@ -1,0 +1,20 @@
+# Keep the build context small and secrets out of the image.
+.env
+.env.*
+!.env.example
+.git
+.venv
+.claude
+**/__pycache__
+*.pyc
+qdrant_storage
+eval
+data/raw
+data/clean
+data/processed
+data/chunks
+*.md
+tests
+.github
+pytest.ini
+requirements-dev.txt

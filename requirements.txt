@@ -1,0 +1,14 @@
+# Pinned to the versions in the project venv (Python 3.10).
+# torch comes in through sentence-transformers. The Dockerfile installs the
+# CPU-only torch wheel first, so the image doesn't pull multi-GB CUDA libraries.
+fastapi==0.141.1
+uvicorn==0.53.0
+pydantic==2.13.5
+qdrant-client==1.19.1
+sentence-transformers==6.0.1
+transformers==5.17.0
+langchain-text-splitters==1.1.2
+beautifulsoup4==4.15.0
+langfuse==4.17.0
+openai==3.17.0
+python-dotenv==1.2.3

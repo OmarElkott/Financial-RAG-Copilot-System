@@ -11,8 +11,10 @@ Usage:
     python pipeline.py --reindex    # rebuild Qdrant from the saved embeddings
     python pipeline.py --full       # rerun ingest, chunking, embed, then index
     python pipeline.py --no-sample  # skip the sample question
+    python pipeline.py --index-only # make sure Qdrant is indexed, then exit (used by Docker)
 
-The script expects Qdrant to already be running on localhost:6333.
+The script expects Qdrant to already be running on localhost:6333
+(override with the QDRANT_HOST / QDRANT_PORT environment variables).
 """
 
 from pathlib import Path
@@ -33,7 +35,7 @@ HOST = "127.0.0.1"
 PORT = 8000
 API_URL = f"http://{HOST}:{PORT}"
 
-QDRANT_URL = "http://localhost:6333"
+QDRANT_URL = f"http://{os.getenv('QDRANT_HOST', 'localhost')}:{os.getenv('QDRANT_PORT', '6333')}"
 COLLECTION_NAME = "finance_chunks"
 
 SAMPLE_QUESTION = "Which product category had the largest revenue?"
@@ -131,6 +133,8 @@ def main() -> None:
                         help="Rebuild the Qdrant index from saved embeddings.")
     parser.add_argument("--no-sample", action="store_true",
                         help="Skip the sample question.")
+    parser.add_argument("--index-only", action="store_true",
+                        help="Make sure Qdrant is indexed, then exit without starting the API.")
     args = parser.parse_args()
 
     if args.full:
@@ -138,6 +142,8 @@ def main() -> None:
             run_module(module)
 
     ensure_index(reindex=args.full or args.reindex)
+    if args.index_only:
+        return
 
     print("\n>>> Starting FastAPI")
     server = subprocess.Popen(

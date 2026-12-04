@@ -1,9 +1,11 @@
-import time
+import os, time
 from qdrant_client import QdrantClient
 from sentence_transformers import SentenceTransformer, CrossEncoder
 from langfuse import observe, get_client
 
-client = QdrantClient(host="localhost", port=6333)
+# Defaults match local dev; docker-compose sets QDRANT_HOST=qdrant
+client = QdrantClient(host=os.getenv("QDRANT_HOST", "localhost"),
+                      port=int(os.getenv("QDRANT_PORT", "6333")))
 model = SentenceTransformer("BAAI/bge-small-en-v1.5")
 reranker = CrossEncoder("BAAI/bge-reranker-base", max_length=512)
 

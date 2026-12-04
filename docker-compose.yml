@@ -1,0 +1,34 @@
+# Start everything:   docker compose up --build      (or docker-compose up --build)
+# API docs:           http://localhost:8000/docs
+# Wipe the index:     docker compose down -v
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.19.1
+    volumes:
+      - qdrant_storage:/qdrant/storage   # named volume: the index survives restarts
+    # The port isn't published to the host, to avoid clashing with a local Qdrant on 6333.
+    # Uncomment to open the Qdrant dashboard at http://localhost:6333/dashboard
+    # ports:
+    #   - "6333:6333"
+    healthcheck:
+      # The image has no curl/wget, so open a TCP connection with bash instead.
+      test: ["CMD", "bash", "-c", ":> /dev/tcp/127.0.0.1/6333"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file: .env          # GROQ_API_KEY and LANGFUSE_* (never baked into the image)
+    environment:
+      QDRANT_HOST: qdrant   # the service name above is its hostname on the compose network
+      QDRANT_PORT: "6333"
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  qdrant_storage:
