@@ -7,7 +7,15 @@
       "Bash(cat .env*)",
       "Bash(head .env*)",
       "Bash(tail .env*)",
-      "Bash(grep * .env*)"
+      "Bash(grep * .env*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Bash(less .env*)",
+      "Bash(more .env*)",
+      "Bash(sed * .env*)",
+      "Bash(awk * .env*)",
+      "Bash(strings .env*)",
+      "Bash(source .env*)"
     ]
   }
 }

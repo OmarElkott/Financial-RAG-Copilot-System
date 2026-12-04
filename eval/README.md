@@ -12,11 +12,12 @@ with a saved baseline instead of being judged by eye.
 | `score.py` | Computes the metrics from a saved run (free, takes seconds, can be rerun at any time) |
 | `retrieval_eval.py` | Retrieval metrics only (hit@k, recall@k, MRR, ingestion gap). No LLM calls, so it is free: use it to iterate on ingestion and retrieval, then confirm with one full run |
 | `results/<name>.chunks.jsonl` | Snapshot of the chunk texts the run used. Chunk IDs are positional, so after re-chunking the same ID points at different text; `score.py` reads the snapshot so old runs stay re-scorable |
-| `results/baseline_report.md` | The first run, which measures the system as it was before any tuning. Its raw `baseline.jsonl` was later overwritten by an interrupted re-run (kept as `partial_rerun_0904.jsonl`), so the report is the record of that run. `run_eval.py` now refuses to overwrite an existing run name |
+| `results/baseline_report.md` | The first run, which measures the system as it was before any tuning (on the earlier LLM, `gpt-oss-20b` via Groq, and before the ingestion fix). Its raw `baseline.jsonl` was later overwritten by an interrupted re-run (kept as `partial_rerun_0904.jsonl`), so the report is the record of that run. `run_eval.py` now refuses to overwrite an existing run name |
 
 `run_eval.py` waits 2 seconds between questions (`--delay`). If you hit rate limits, raise
 it: the SDK retries 429s silently, and that wait is counted as "generation latency". (The
-baseline ran on Groq's free tier, where this inflated generation time to ~20 s.)
+baseline ran on Groq's free tier, where this inflated generation time to ~20 s. The system now
+uses Claude Haiku 5.5.)
 
 Running and scoring are separate steps, so you can change a metric and rescore without
 calling the LLM again.
@@ -25,7 +26,7 @@ calling the LLM again.
 
 ```bash
 docker start qdrant                                  # Qdrant must be up; .env must hold ANTHROPIC_API_KEY
-.venv/bin/python eval/run_eval.py --name my_change   # ~40 LLM calls, ~22 min
+.venv/bin/python eval/run_eval.py --name my_change   # ~40 LLM calls, a few minutes
 .venv/bin/python eval/score.py --name my_change      # writes my_change_report.md and my_change_summary.json
 ```
 
@@ -77,8 +78,8 @@ The report also lists:
   per-question table before trusting a single number.
 - 40 questions is small, so one question is worth 2.5 percentage points. Treat small changes
   as noise.
-- The LLM runs at temperature 0, but hosted models are not perfectly deterministic. Runs can
-  differ slightly.
+- Runs are not exactly repeatable. Claude Haiku 5.5 uses adaptive thinking and doesn't accept a
+  custom temperature, so answers can differ slightly between runs.
 - Evidence labels point to the 10-K. An answer that is correct and cited from the earnings
   call instead counts as correct, but its citation support counts as "no".
 - Partial questions are scored only on the answerable half. The scorer does not check whether

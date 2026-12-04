@@ -16,7 +16,7 @@ def test_plain_brackets():
 
 
 def test_fullwidth_brackets_from_gpt_oss():
-    # gpt-oss sometimes emits 【1】 or 【2†L3-L5】 instead of [1]
+    # Some models (e.g. gpt-oss, the earlier LLM) emit 【1】 or 【2†L3-L5】 instead of [1]
     assert cited_ids("Revenue grew 【2】 and margins fell 【4†L1-L3】.") == ["c2", "c4"]
 
 

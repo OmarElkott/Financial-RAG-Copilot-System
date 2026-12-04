@@ -2,6 +2,15 @@
 
 _Reviewed 2026-11-21 on branch `observability-draft`, including uncommitted changes._
 
+> **Status as of 2026-12-03.** This is a point-in-time review, kept as a development log. Since then:
+> - **Fixed:** finding 1 (Apple 10-K ingestion: 588 → 843 chunks; retrieval hit@10 78.1% → 93.8%), the
+>   "Before you build evaluation" steps (baseline tied to a commit, quote-based labels), pinned
+>   `requirements.txt`, configurable Qdrant host/port, `index_qdrant.py` now has a `main()`.
+> - **Changed:** the LLM is now Claude Haiku 5.5 instead of Groq. The Anthropic SDK retries 429/5xx
+>   with backoff, which addresses the retry note in finding 7.
+> - **Still open:** findings 2–6, and the remaining notes in finding 7. They are listed under
+>   *Limitations* and *Future work* in the [README](../README.md).
+
 ## Overall verdict
 
 This is a solid, well-scoped portfolio project. Its design choices are easy to defend in an interview. The online path (retrieve → rerank → gated generation → validated citations → typed API) is better than most RAG demos because it treats **abstention as a first-class outcome**, not an afterthought. The observability work (JSON logs, request IDs, Langfuse spans with abstain reasons) is ahead of where most capstones stop.
