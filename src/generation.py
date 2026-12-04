@@ -18,8 +18,8 @@ if not os.getenv("ANTHROPIC_API_KEY"):  # fail at startup, not on the first /ask
 # The SDK retries 429/5xx itself (max_retries=2), with backoff.
 llm = anthropic.Anthropic(timeout=60.0)
 
-MODEL_NAME = "claude-opus-5-5"
-EFFORT = "medium"   # thinking depth; "low" is faster/cheaper, measure with the eval
+MODEL_NAME = "claude-haiku-5-5"  # cheapest Claude model ($0.10 / $0.50 per 1M tokens)
+EFFORT = "low"      # least thinking = fewest output tokens; raise if the eval shows a quality drop
 MAX_TOKENS = 16000  # thinking + answer share this budget
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 MIN_SCORE = 0.35
@@ -84,15 +84,12 @@ def build_prompt(context, question):
 @observe(name="generate_answer")
 def generate_answer(system_prompt, user_prompt):
     try:
-        response = llm.beta.messages.create(
+        response = llm.messages.create(
             model=MODEL_NAME,
             max_tokens=MAX_TOKENS,
             system=system_prompt,
             messages=[{"role": "user", "content": user_prompt}],
             output_config={"effort": EFFORT},
-            # If a safety classifier declines, the API retries on a fallback model.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
         )
     except anthropic.APIError as e:
         logger.error("llm_call_failed", extra={"fields": {"error_type": type(e).__name__}})
