@@ -47,16 +47,32 @@ def extract_metadata(file_path: Path, text_blocks, full_text) -> dict:
         "full_text": full_text,
     }
 
+BLOCK_TAGS = ["div", "p", "h1", "h2", "h3", "table"]
+
+
+def is_text_div(tag) -> bool:
+    """True for a <div> that holds text directly, like the paragraphs in Apple's 10-K.
+
+    SEC inline-XBRL filings (e.g. Apple's 10-K) put narrative text in <div> tags
+    instead of <p>. We keep only "leaf" divs: no nested block tags (their text would
+    be captured twice) and not inside a table (the table is captured as a whole).
+    """
+    return tag.find(BLOCK_TAGS) is None and tag.find_parent("table") is None
+
+
 def parse_html(file_path: Path) -> dict:
     with file_path.open("r", encoding="utf-8", errors="ignore") as f:
         soup = BeautifulSoup(f, "html.parser")
 
     # Remove unwanted tags
-    for tag in soup(["script", "style", "nav", "header", "footer"]):
+    # ix:header is the hidden inline-XBRL metadata block in SEC filings (not readable text)
+    for tag in soup(["script", "style", "nav", "header", "footer", "ix:header"]):
         tag.decompose()
 
     text_blocks = []
-    for tag in soup.find_all(["h1", "h2", "h3", "p", "table"]):
+    for tag in soup.find_all(["h1", "h2", "h3", "p", "table", "div"]):
+        if tag.name == "div" and not is_text_div(tag):
+            continue
         text = tag.get_text(separator=" ", strip=True)
         if text:
             text_blocks.append({"type": tag.name, "text": text})
