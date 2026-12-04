@@ -8,7 +8,7 @@ For each question it records:
   - the final answer, citations, abstention flag and reason (from answer_with_citations)
   - per-stage timings
 
-Usage (Qdrant must be running and .env must define GROQ_API_KEY):
+Usage (Qdrant must be running and .env must define ANTHROPIC_API_KEY):
     .venv/bin/python eval/run_eval.py --name baseline
     .venv/bin/python eval/run_eval.py --name my_change --top-k 10
 """
@@ -78,10 +78,10 @@ def main() -> None:
                         help="Results are saved to eval/results/<name>.jsonl")
     parser.add_argument("--top-k", type=int, default=10,
                         help="top_k passed to the system (API default is 10)")
-    parser.add_argument("--delay", type=float, default=30,
-                        help="Seconds to wait between questions. Groq's free tier allows 8,000 "
-                             "tokens/minute and one question uses ~4,000, so without a pause the "
-                             "client waits on 429 retries and the latency numbers become meaningless.")
+    parser.add_argument("--delay", type=float, default=2,
+                        help="Seconds to wait between questions. Raise it if you hit rate limits: "
+                             "the SDK retries 429s silently, and that waiting is counted as "
+                             "generation latency.")
     parser.add_argument("--overwrite", action="store_true",
                         help="Allow replacing an existing run with the same name.")
     args = parser.parse_args()
@@ -91,7 +91,7 @@ def main() -> None:
     out_path = RESULTS_DIR / f"{args.name}.jsonl"
     if out_path.exists() and not args.overwrite:
         sys.exit(f"{out_path.relative_to(ROOT)} already exists. Pick another --name "
-                 f"or pass --overwrite (runs cost ~160k Groq tokens; don't lose one by accident).")
+                 f"or pass --overwrite (each run costs ~40 LLM calls; don't lose one by accident).")
 
     with out_path.open("w", encoding="utf-8") as out:
         for i, q in enumerate(questions, start=1):
@@ -126,6 +126,7 @@ def main() -> None:
         "delay_s": args.delay,
         "candidates": CANDIDATES,
         "llm_model": generation.MODEL_NAME,
+        "llm_effort": generation.EFFORT,
         "embedding_model": generation.EMBEDDING_MODEL,
         "min_score": generation.MIN_SCORE,
         "require_citations": generation.REQUIRE_CITATIONS,

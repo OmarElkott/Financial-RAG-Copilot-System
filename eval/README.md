@@ -14,14 +14,9 @@ with a saved baseline instead of being judged by eye.
 | `results/<name>.chunks.jsonl` | Snapshot of the chunk texts the run used. Chunk IDs are positional, so after re-chunking the same ID points at different text; `score.py` reads the snapshot so old runs stay re-scorable |
 | `results/baseline_report.md` | The first run, which measures the system as it was before any tuning. Its raw `baseline.jsonl` was later overwritten by an interrupted re-run (kept as `partial_rerun_0904.jsonl`), so the report is the record of that run. `run_eval.py` now refuses to overwrite an existing run name |
 
-`run_eval.py` waits 30 seconds between questions (`--delay`). Groq's free tier allows 8,000
-tokens per minute, and one question uses about 4,000. Without the pause, the client sits in
-429 retries, the measured "generation latency" turns into rate-limit waiting, and some
-questions fail. This also means the hosted free tier serves about 2 questions per minute,
-which is worth stating when you discuss production readiness.
-
-Groq's free tier also caps usage at 200,000 tokens per day, and a full run uses about
-160,000, so plan on **one full run per day**. That is why `retrieval_eval.py` exists.
+`run_eval.py` waits 2 seconds between questions (`--delay`). If you hit rate limits, raise
+it: the SDK retries 429s silently, and that wait is counted as "generation latency". (The
+baseline ran on Groq's free tier, where this inflated generation time to ~20 s.)
 
 Running and scoring are separate steps, so you can change a metric and rescore without
 calling the LLM again.
@@ -29,7 +24,7 @@ calling the LLM again.
 ## How to run
 
 ```bash
-docker start qdrant                                  # Qdrant must be up; .env must hold GROQ_API_KEY
+docker start qdrant                                  # Qdrant must be up; .env must hold ANTHROPIC_API_KEY
 .venv/bin/python eval/run_eval.py --name my_change   # ~40 LLM calls, ~22 min
 .venv/bin/python eval/score.py --name my_change      # writes my_change_report.md and my_change_summary.json
 ```

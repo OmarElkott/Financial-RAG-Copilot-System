@@ -93,7 +93,7 @@ def wait_for_api(server: subprocess.Popen, timeout: int = 180) -> None:
         if server.poll() is not None:
             raise RuntimeError(
                 "FastAPI exited during startup. Check the error above "
-                "(common causes: missing GROQ_API_KEY in .env, Qdrant not running)."
+                "(common causes: missing ANTHROPIC_API_KEY in .env, Qdrant not running)."
             )
         try:
             with urlopen(f"{API_URL}/", timeout=2) as response:

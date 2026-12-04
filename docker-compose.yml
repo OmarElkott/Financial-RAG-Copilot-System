@@ -21,7 +21,7 @@ services:
     build: .
     ports:
       - "8000:8000"
-    env_file: .env          # GROQ_API_KEY and LANGFUSE_* (never baked into the image)
+    env_file: .env          # ANTHROPIC_API_KEY and LANGFUSE_* (never baked into the image)
     environment:
       QDRANT_HOST: qdrant   # the service name above is its hostname on the compose network
       QDRANT_PORT: "6333"

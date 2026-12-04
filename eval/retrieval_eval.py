@@ -1,7 +1,6 @@
 """Retrieval-only evaluation: hit@k, recall@k and MRR, with no LLM calls.
 
-run_eval.py measures the whole system but costs ~160k Groq tokens (the free tier
-allows 200k/day). Retrieval is local (Qdrant + embedding model + reranker), so this
+run_eval.py measures the whole system but costs ~40 LLM calls. Retrieval is local (Qdrant + embedding model + reranker), so this
 script is free and takes seconds: use it to iterate on ingestion, chunking and
 retrieval, then confirm with one full run_eval.py.
 

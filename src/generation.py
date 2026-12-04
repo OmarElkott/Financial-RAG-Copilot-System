@@ -1,9 +1,9 @@
 import logging, os, re, time
 from pathlib import Path
 
+import anthropic
 from dotenv import load_dotenv
 from langfuse import get_client, observe, propagate_attributes
-from langfuse.openai import OpenAI
 
 from retrieval import retrieve
 
@@ -11,13 +11,16 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 logger = logging.getLogger("rag.generation")
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-if not GROQ_API_KEY:
-    raise RuntimeError("GROQ_API_KEY is not set. Add it to your .env file.")
+if not os.getenv("ANTHROPIC_API_KEY"):  # fail at startup, not on the first /ask
+    raise RuntimeError("ANTHROPIC_API_KEY is not set. Add it to your .env file.")
 
-llm = OpenAI(base_url="https://api.groq.com/openai/v1", api_key=GROQ_API_KEY)
+# Reads ANTHROPIC_API_KEY from the environment (.env is loaded above).
+# The SDK retries 429/5xx itself (max_retries=2), with backoff.
+llm = anthropic.Anthropic(timeout=60.0)
 
-MODEL_NAME = "openai/gpt-oss-20b"
+MODEL_NAME = "claude-opus-5-5"
+EFFORT = "medium"   # thinking depth; "low" is faster/cheaper, measure with the eval
+MAX_TOKENS = 16000  # thinking + answer share this budget
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 MIN_SCORE = 0.35
 APP_VERSION = "0.1.0"
@@ -81,19 +84,31 @@ def build_prompt(context, question):
 @observe(name="generate_answer")
 def generate_answer(system_prompt, user_prompt):
     try:
-        response = llm.chat.completions.create(
+        response = llm.beta.messages.create(
             model=MODEL_NAME,
-            temperature=0,
-            timeout=30,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
+            max_tokens=MAX_TOKENS,
+            system=system_prompt,
+            messages=[{"role": "user", "content": user_prompt}],
+            output_config={"effort": EFFORT},
+            # If a safety classifier declines, the API retries on a fallback model.
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
         )
-    except Exception as e:
+    except anthropic.APIError as e:
         logger.error("llm_call_failed", extra={"fields": {"error_type": type(e).__name__}})
         raise
-    return response.choices[0].message.content or ""
+
+    get_client().update_current_span(metadata={
+        "model": response.model,
+        "stop_reason": response.stop_reason,
+        "input_tokens": response.usage.input_tokens,
+        "output_tokens": response.usage.output_tokens,
+    })
+    if response.stop_reason == "refusal":
+        # Empty answer -> no citations -> the caller abstains.
+        logger.warning("llm_refused", extra={"fields": {"request_id": response._request_id}})
+        return ""
+    return "".join(b.text for b in response.content if b.type == "text")
 
 
 def normalize_citations(answer_text):

@@ -12,7 +12,7 @@ Use the project venv (`.venv/`). Dependencies are pinned in `requirements.txt` (
 
 Prerequisites:
 - Qdrant must be running on `localhost:6333` (Docker container named `qdrant`: `docker start qdrant`). Override it with `QDRANT_HOST` / `QDRANT_PORT`.
-- `.env` at the repo root must define `GROQ_API_KEY`. `generation.py` raises on import without it, so the API won't start. Langfuse credentials (`LANGFUSE_*`) are also read from the environment for tracing.
+- `.env` at the repo root must define `ANTHROPIC_API_KEY`. `generation.py` raises on import without it, so the API won't start. Langfuse credentials (`LANGFUSE_*`) are also read from the environment for tracing.
 
 ```bash
 python pipeline.py              # use the existing Qdrant index, start the API on 127.0.0.1:8000, send a sample question
@@ -29,9 +29,9 @@ PYTHONPATH=src uvicorn api:app --reload
 curl -X POST localhost:8000/ask -H 'Content-Type: application/json' -d '{"query":"...", "top_k":10}'
 ```
 
-Tests: `.venv/bin/python -m pytest` (also run by GitHub Actions in `.github/workflows/tests.yml`). `tests/conftest.py` stubs the `retrieval` module and sets a dummy `GROQ_API_KEY`, so tests need no Qdrant, models or network; the LLM call is monkeypatched per test.
+Tests: `.venv/bin/python -m pytest` (also run by GitHub Actions in `.github/workflows/tests.yml`). `tests/conftest.py` stubs the `retrieval` module and sets a dummy `ANTHROPIC_API_KEY`, so tests need no Qdrant, models or network; the LLM call is monkeypatched per test.
 
-Evaluation (see `eval/README.md`). A full run costs about 40 LLM calls (~160k Groq tokens; the free tier allows 200k/day, so about one run per day); scoring is offline. `retrieval_eval.py` measures retrieval only and is free:
+Evaluation (see `eval/README.md`). A full run costs about 40 LLM calls; scoring is offline. `retrieval_eval.py` measures retrieval only and is free:
 
 ```bash
 .venv/bin/python eval/run_eval.py --name my_change   # -> eval/results/my_change.jsonl
@@ -53,7 +53,7 @@ The offline pipeline has one stage per file. Each stage reads the previous stage
 The online path is `api.py` → `generation.answer_with_citations` → `retrieval.retrieve`:
 - **Retrieval** prefixes the query with the BGE query instruction, fetches 30 candidates from Qdrant, reranks them with the `BAAI/bge-reranker-base` cross-encoder, and returns `top_k`. Each chunk keeps both `score` (vector) and `rerank_score`.
 - **Abstention gates** in `generation.py`: no results; top chunk's *vector* `score` < `MIN_SCORE` (0.35), measured on the rerank-ordered list; the model's answer starts with the refusal phrase; or no valid citations when `REQUIRE_CITATIONS` is set. When `retrieve_chunks` abstains it returns a dict instead of a list, and callers branch on `isinstance(retrieved, dict)`.
-- **Generation** calls Groq through its OpenAI-compatible API (`openai/gpt-oss-20b`, temperature 0) using the Langfuse-wrapped `OpenAI` client. Context chunks are numbered `[1]..[n]`. `CITATION_PATTERN` extracts citations and also normalizes `【1】` and `[1, 2]` styles, then maps them back to chunk metadata.
+- **Generation** calls Claude (`claude-opus-5-5`, effort `medium`) through the Anthropic SDK's `beta.messages.create`, with server-side refusal fallbacks (`fallbacks="default"`). Opus 5.5 always thinks and rejects `temperature`, so runs are not exactly repeatable. A `refusal` stop reason returns an empty answer, which abstains as `no_citations`. Token usage goes into the `generate_answer` span metadata. Context chunks are numbered `[1]..[n]`. `CITATION_PATTERN` extracts citations and also normalizes `【1】` and `[1, 2]` styles, then maps them back to chunk metadata.
 
 Constants shared across files that must stay in sync: the collection name `finance_chunks` (in `pipeline.py`, `index_qdrant.py` and `retrieval.py`) and the embedding model name (in `embed.py`, `retrieval.py` and `generation.py`). Changing the embedding model or the chunk header requires `--full` or re-embedding plus `--reindex`.
 

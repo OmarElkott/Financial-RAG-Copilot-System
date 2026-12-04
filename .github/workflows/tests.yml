@@ -20,7 +20,7 @@ jobs:
       # at the versions pinned in requirements.txt.
       - name: Install dependencies
         run: |
-          grep -E '^(fastapi|pydantic|beautifulsoup4|langfuse|openai|python-dotenv)==' requirements.txt > ci-requirements.txt
+          grep -E '^(fastapi|pydantic|beautifulsoup4|langfuse|anthropic|python-dotenv)==' requirements.txt > ci-requirements.txt
           pip install -r ci-requirements.txt -r requirements-dev.txt
 
       - name: Run tests
