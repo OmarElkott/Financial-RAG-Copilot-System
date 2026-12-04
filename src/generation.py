@@ -63,9 +63,9 @@ def build_prompt(context, question):
     Cite every factual claim with the context number, such as [1] or [2].
     Use plain ASCII square brackets for citations, like [1]. Never use any other bracket style.
     Quote numbers exactly as they appear in the context, with their units.
-    Do not add, subtract, or compute totals yourself. If the exact figure is not stated
-    in the context, say you cannot find it.
-    If the context does not contain enough evidence, say:
+    Do not add, subtract, or compute totals yourself.
+    If the exact figure is not stated in the context, or the context does not contain
+    enough evidence, reply with exactly this sentence and nothing else:
     "I do not have enough evidence in the indexed documents to answer that."
     Do not invent numbers, dates, or conclusions.
     """
