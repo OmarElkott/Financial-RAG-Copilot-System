@@ -271,7 +271,8 @@ Retrieval and generation were left untouched, so the gain comes entirely from da
 
 ### Answer quality: baseline vs. final system
 
-Three full runs on the same 40 questions:
+Three runs of the same 40-question set. The baseline scored only 38: `q030` and `q032`, both
+unanswerable, errored, so its false answer rate covers 6 unanswerable questions instead of 8.
 
 - **Baseline:** before the ingestion fix, with the earlier LLM (`gpt-oss-20b` via Groq).
 - **Haiku 5.5, original prompt:** after the ingestion fix, with Claude Haiku 5.5.
@@ -294,8 +295,12 @@ Reports: [`baseline_report.md`](eval/results/baseline_report.md),
 
 **What changed between the runs:**
 
-- **Correctness rose from 71% to 88%.** Most baseline errors were abstentions on questions whose
-  evidence had never been indexed. The ingestion fix made that evidence retrievable.
+- **Correctness rose from 71% to 88%** (71% to 87% on the 38 questions both runs scored). Both the
+  index and the LLM changed between these runs, so this gain can't be credited to either one alone.
+  The retrieval table above is the comparison that isolates the ingestion fix.
+- **Most baseline errors traced back to missing evidence.** Of 11 wrong answers, 8 were on questions
+  with evidence that had never been indexed: the system abstained on 4 and answered the other 4
+  incorrectly.
 - **Latency fell from ~23 s to 1.6 s.** The baseline's generation time was mostly rate-limit
   retries on Groq's free tier, not model time.
 - **The first Haiku run broke the key trust metric.** It answered 2 of the 8 unanswerable
@@ -331,12 +336,13 @@ boilerplate. Prepending `Apple | 10-K | 2025` to the *embedded* text lets "Apple
 on Apple's chunks. The stored `text` stays clean, so the LLM reads the original wording and
 citations quote the source.
 
-**Layered abstention.** Each gate catches a different failure: empty retrieval, off-topic
-queries (low score), on-topic questions the documents can't answer (model refusal), and answers
+**Layered abstention.** Each gate targets a different failure: empty retrieval, very low
+similarity (low score), on-topic questions the documents can't answer (model refusal), and answers
 that aren't grounded (no valid citations). The eval showed something important: on-topic but
 unanswerable questions get vector scores (0.66–0.77) just as high as answerable ones. A score
-threshold alone can't tell them apart. **The LLM's refusal is the real answerability gate**, and
-the score gate only catches clearly off-topic queries.
+threshold alone can't tell them apart. **The LLM's refusal is the real answerability gate.**
+At its current threshold (0.35) the score gate is only a backstop: it never fired in the eval, and
+even clearly off-topic queries (a bread recipe, random letters) score 0.41–0.58 and pass it.
 
 **Hard rules in the prompt.** The model must quote figures exactly as written and must not
 do arithmetic. Financial answers fail most visibly through invented or miscomputed numbers, so
@@ -404,7 +410,7 @@ runs on every push via GitHub Actions.
 ├── eval/                    # question set, runner, scorer, retrieval eval, results
 ├── tests/                   # pytest suite
 ├── data/                    # raw HTML and each pipeline stage's output
-├── docs/                    # Claude API setup, project review
+├── docs/                    # Claude API setup
 ├── Dockerfile, docker-compose.yml
 └── requirements.txt, requirements-dev.txt
 ```
