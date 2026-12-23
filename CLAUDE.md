@@ -67,8 +67,6 @@ Embedding/reranker models and the Qdrant client are loaded at module import, so 
 
 ## Project Purpose and Goals
 
-This is a personal capstone and portfolio project. I'm building it to show employers that I can design, build, evaluate and ship a production-style RAG system, for AI/ML engineering roles. Every decision should be one I can explain and defend in an interview.
-
 The system answers finance questions over Apple and Microsoft 10-Ks and Q4 2025 earnings-call transcripts. Each answer must be grounded in the retrieved text and carry citations. When the evidence is weak, the system must abstain and not guess. Trustworthiness matters more than coverage or fluency.
 
 ### What "done" looks like
@@ -80,13 +78,10 @@ The system answers finance questions over Apple and Microsoft 10-Ks and Q4 2025 
 Done: ingestion, chunking, embedding, indexing, retrieval with reranking, generation with citations, FastAPI, observability, evaluation (baseline in `eval/results/baseline_report.md`; final run with Claude Haiku 5.5 and the strict refusal prompt in `eval/results/haiku_refusal_fix_report.md`), Docker, README.
 Remaining: the demo.
 
-## How to work with me
-- I'm a beginner at evaluation and Docker. Explain new concepts simply, and teach before you build.
-- Plan first, then wait for my approval before making large changes.
-- Keep diffs small. Explain why you chose an approach and what the trade-offs are, so I can reuse it in the README and in interviews.
-- Don't change retrieval, chunking, prompts or thresholds while building evaluation. The first run must measure the system as it is today, so I have a baseline.
+## Working rules
+- Keep diffs small, and explain the trade-offs of each approach.
+- Measure retrieval, chunking, prompt and threshold changes against a saved eval baseline.
 - Never read, print or commit `.env` or any API keys.
-- If something is ambiguous, ask me. Don't assume.
 
 ## Known issues to investigate through evaluation
 - Abstention compares `MIN_SCORE` to the vector score of the top chunk after reranking. Measured: at 0.35 this never changes a decision, because the gate never fires at all (off-topic queries score 0.41-0.58, in-domain 0.64+). On-topic unanswerable questions score like answerable ones, so the LLM refusal is the real answerability gate.
